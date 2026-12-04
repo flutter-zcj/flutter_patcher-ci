@@ -21,6 +21,11 @@ on:
         required: false
         default: '.github/patches/fix-http-init.diff'
         type: string
+      diff_base_dir:
+        description: '应用 diff 的工作目录（默认工程根；改动落在工程外的 path 依赖时传 /）'
+        required: false
+        default: '/Users/zcj/D/work_zbcx/Flutter/code/oa/code/zmoanew'
+        type: string
       source_tag:
         default: 'src-cache'
         type: string
@@ -88,11 +93,12 @@ jobs:
         env:
           PROJECT: ${{ inputs.project_path }}
           DIFF: ${{ inputs.diff_path }}
+          DIFF_BASE: ${{ inputs.diff_base_dir }}
         run: |
           set -euo pipefail
-          cd "$PROJECT"
+          cd "${DIFF_BASE:-$PROJECT}"
           patch -p1 --forward -i "$GITHUB_WORKSPACE/$DIFF"
-          grep -n "initHttp" lib/application/application.dart | head -10
+          grep -n "initHttp" "$PROJECT/lib/application/application.dart" | head -10 || true
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
