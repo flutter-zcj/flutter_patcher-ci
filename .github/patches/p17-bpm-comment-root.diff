@@ -1,0 +1,49 @@
+diff --git a/Users/zcj/D/work_zbcx/Flutter/code/oa/zfpub4_ap/zpub_bpm/lib/src/widget/bpm_cmd_list_controller.dart b/Users/zcj/D/work_zbcx/Flutter/code/oa/zfpub4_ap/zpub_bpm/lib/src/widget/bpm_cmd_list_controller.dart
+index bd00886..f868ad1 100644
+--- a/Users/zcj/D/work_zbcx/Flutter/code/oa/zfpub4_ap/zpub_bpm/lib/src/widget/bpm_cmd_list_controller.dart
++++ b/Users/zcj/D/work_zbcx/Flutter/code/oa/zfpub4_ap/zpub_bpm/lib/src/widget/bpm_cmd_list_controller.dart
+@@ -127,6 +127,16 @@ abstract class BpmCmdListController extends IBpmCmdListController
+     }
+   }
+ 
++  /// 构造完整意见内容（与Web端保持一致）
++  ///
++  /// 格式：用户名@:意见内容@:任务名称，例如"张fy@:移交给郑cj@:分管审核"
++  /// * [commentText] 意见内容
++  /// 返回值：拼接好的意见文本
++  String _buildFullComment(String commentText)
++  {
++    return '${UserManager.user.name}${SymbolConstant.at_colon}$commentText${SymbolConstant.at_colon}${taskBean.name}';
++  }
++
+   /// 准备提交参数的通用方法
+   ///
+   /// * [map] 属性Map
+@@ -136,7 +146,7 @@ abstract class BpmCmdListController extends IBpmCmdListController
+   {
+     // 构造意见内容：用户名:意见内容:任务名称
+     String commentText = (CxValueUtil.isEmpty(templateMap[ProcessConstant.comment]) ? '' : templateMap[ProcessConstant.comment]);
+-    String fullComment = '${UserManager.user.name}${SymbolConstant.at_colon}$commentText${SymbolConstant.at_colon}${taskBean.name}';
++    String fullComment = _buildFullComment(commentText);
+ 
+     Map<String, dynamic> param =
+     {
+@@ -327,12 +337,17 @@ abstract class BpmCmdListController extends IBpmCmdListController
+       // 安全性校验：不能移交给发起人自身
+       if (variables[ProcessConstant.applyUserName] != organUser.user.name)
+       {
++        // 意见内容：默认为"移交给XXX"
++        String commentText = '移交给${organUser.user.name}';
++
+         var params =
+         {
+           CxMapKeyConstant.userid: UserManager.getUserNo(),
+           CxMapKeyConstant.username: UserManager.user.name,
+           ProcessConstant.touser: organUser.user.no,
+-          ProcessConstant.id: taskBean.id
++          ProcessConstant.id: taskBean.id,
++          // 移交意见，格式：用户名@:移交给XXX@:任务名称（与Web端一致）
++          ProcessConstant.comment: _buildFullComment(commentText),
+         };
+ 
+         // 执行任务委派
