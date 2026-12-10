@@ -39,6 +39,11 @@ on:
         required: false
         default: ''
         type: string
+      deployment_target:
+        description: 'iOS 最低部署版本（Podfile / IPHONEOS_DEPLOYMENT_TARGET，如 15.0；留空用 16.0）'
+        required: false
+        default: '16.0'
+        type: string
 
 permissions:
   contents: write   # 上传 IPA 到 release
@@ -89,21 +94,25 @@ jobs:
 
       - name: Install CocoaPods deps
         working-directory: ${{ inputs.project_path }}
+        env:
+          DEPLOYMENT_TARGET: ${{ inputs.deployment_target }}
         run: |
           set -e
+          TARGET="${DEPLOYMENT_TARGET:-16.0}"
+          echo "iOS deployment target = $TARGET"
           # 快照里的 Generated.xcconfig / .flutter-plugins 带的是开发机旧 FLUTTER_ROOT，
           # 必须删掉让 flutter pub get 用当前 SDK 重新生成，否则 Podfile 里 flutter_root 读错路径。
           rm -f ios/Flutter/Generated.xcconfig ios/Flutter/flutter_export_environment.sh
           rm -f .flutter-plugins .flutter-plugins-dependencies
           flutter pub get
           grep FLUTTER_ROOT ios/Flutter/Generated.xcconfig
-          # pub get 升级了依赖，新插件要求更高的 iOS deployment target。
-          # 只在 runner 副本上把 12/13 提到 16（不动本地源码）。
+          # 只在 runner 副本上统一 deployment target（不动本地源码），值由 deployment_target 输入决定。
           python3 - <<'PY'
-          import re
+          import os, re
+          target = os.environ.get("DEPLOYMENT_TARGET") or "16.0"
           p = "ios/Podfile"
           s = open(p).read()
-          s = re.sub(r"platform :ios, '[\d.]+'", "platform :ios, '16.0'", s)
+          s = re.sub(r"platform :ios, '[\d.]+'", f"platform :ios, '{target}'", s)
           # amap_flutter_location 3.0.0 的 podspec 未锁 AMapLocation 版本，
           # 最新版 2.12.2 移除了 setReGeocodeLanguage API 导致编译失败。
           # 锁定到本地已验证可编译的 2.11.0（复现本地 Podfile.lock）。
@@ -117,9 +126,9 @@ jobs:
           p = "ios/Runner.xcodeproj/project.pbxproj"
           s = open(p).read()
           s = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;",
-                     "IPHONEOS_DEPLOYMENT_TARGET = 16.0;", s)
+                     f"IPHONEOS_DEPLOYMENT_TARGET = {target};", s)
           open(p, "w").write(s)
-          print("deployment target -> 16.0; AMapLocation pinned to 2.11.0")
+          print(f"deployment target -> {target}; AMapLocation pinned to 2.11.0")
           PY
           cd ios
           # 高德 SDK 从 a.amap.com 下载，偶发 Connection reset；重试 3 次。
